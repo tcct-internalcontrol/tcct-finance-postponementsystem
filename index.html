@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital & Technology Group Invoice Postponement System</title>
+    <!-- Content Security Policy -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data:;">
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="Logo.png">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tom-select.css">
+    <link rel="stylesheet" href="style.css?v=2.3">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <script>
+        if ((localStorage.getItem('theme') || 'light') === 'light') {
+            document.body.classList.add('light-mode');
+        }
+    </script>
+    <div class="glass-bg"></div>
+    <div class="app-container">
+        
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <img src="Logo.png" alt="Company Logo" class="app-logo">
+                <div>
+                    <h1>Digital & Technology Group Invoice Postponement System</h1>
+                    <p class="subtitle">ระบบวิเคราะห์รอบชำระเงินของลูกค้า แผนกบัญชีและการเงิน กลุ่มดิจิทัลและเทคโนโลยี</p>
+                </div>
+            </div>
+            <div class="actions-header">
+                <button class="btn btn-secondary" onclick="if(confirm('คุณต้องการรีเซ็ตการตั้งค่าสูตรลูกค้าทั้งหมดกลับไปเป็นค่าเริ่มต้นจาก Database ใช่หรือไม่?')) { const keys = Object.keys(localStorage).filter(k => k.startsWith('client_rule_') || k.startsWith('client_baseline_')); keys.forEach(k => localStorage.removeItem(k)); localStorage.removeItem('upload_logs'); location.reload(); }" title="รีเซ็ตการตั้งค่าลูกค้า">
+                    <i class="fa-solid fa-rotate-right"></i> รีเซ็ตการตั้งค่า
+                </button>
+                <button id="btnToggleTheme" class="btn btn-secondary" title="สลับธีม สว่าง/มืด">
+                    <i class="fa-solid fa-sun"></i> Light Mode
+                </button>
+                <button id="btnOpenGuide" class="btn btn-secondary">
+                    <i class="fa-solid fa-circle-question"></i> คู่มือการใช้งาน
+                </button>
+                <button id="btnDownloadSample" class="btn btn-secondary">
+                    <i class="fa-solid fa-file-excel"></i> ดาวน์โหลดไฟล์ตัวอย่าง
+                </button>
+            </div>
+        </header>
+
+        <!-- Tab Switcher -->
+        <div class="tab-switcher">
+            <button id="tabForecast" class="tab-btn active"><i class="fa-solid fa-chart-line"></i> คำนวณวันชำระเงิน </button>
+            <button id="tabDatabase" class="tab-btn"><i class="fa-solid fa-database"></i> ข้อมูลลูกค้า </button>
+            <button id="tabCustomRules" class="tab-btn"><i class="fa-solid fa-sliders"></i> ตั้งค่าสูตรการชำระ </button>
+            <button id="tabHolidays" class="tab-btn"><i class="fa-solid fa-calendar-day"></i> ตั้งค่าวันหยุด </button>
+            <button id="tabSystemSettings" class="tab-btn"><i class="fa-solid fa-gear"></i> ตั้งค่าระบบ </button>
+        </div>
+
+        <!-- Main Content -->
+        <main class="app-content">
+            
+            <!-- Tab 1: Forecast Content -->
+            <div id="contentForecast" class="tab-content-pane">
+                <!-- Daily Status Banner -->
+                <div id="dailyStatusBanner" class="daily-status-banner-container"></div>
+
+                <!-- Step 1: Upload Panel -->
+                <section class="card upload-section">
+                    <div class="card-header">
+                        <h2><span class="step-num">1</span> อัปโหลดไฟล์รายงานจาก SAP</h2>
+                        <p>นำเข้าไฟล์รายงานที่ส่งออกจากระบบ SAP เพื่อเริ่มการประมวลผลและวิเคราะห์วันชำระเงิน</p>
+                    </div>
+                    
+                    <div id="dropZone" class="drop-zone">
+                        <div class="drop-zone-content">
+                            <i class="fa-solid fa-file-import upload-icon"></i>
+                            <p class="drop-title">ลากและวางไฟล์ Excel / CSV ที่นี่ หรือ <span>คลิกเพื่อเลือกไฟล์</span></p>
+                            <span class="drop-hint">รองรับไฟล์ประเภท .xlsx, .xls, .xlsm และ .csv </span>
+                            <input type="file" id="fileInput" accept=".xlsx, .xls, .xlsm, .csv" style="display: none;">
+                        </div>
+                    </div>
+
+                    <div id="fileInfo" class="file-info" style="display: none;">
+                        <div class="file-details">
+                            <i class="fa-regular fa-file-excel file-icon"></i>
+                            <div>
+                                <p id="fileName" class="file-name">sap_invoice_list.xlsx</p>
+                                <p id="fileSize" class="file-size">45 KB</p>
+                            </div>
+                        </div>
+                        <button id="btnRemoveFile" class="btn-icon text-danger"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                </section>
+
+                <!-- Loading Spinner -->
+                <div id="loadingArea" class="loading-area" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>กำลังประมวลผลข้อมูลและคำนวณรอบจ่ายบิล...</p>
+                </div>
+
+                <!-- Dashboard after Upload -->
+                <div id="dashboardArea" class="dashboard-area" style="display: none;">
+                    
+                    <!-- Step 2: Manage Customer Rules (Learning Dashboard) -->
+                    <section class="card rules-section">
+                        <div class="card-header">
+                            <h2><span class="step-num">2</span> ตรวจจับเงื่อนไขชำระเงินของลูกค้า </h2>
+                            <p>หากลูกค้ารายนี้มีข้อมูลในฐานข้อมูลกลาง ระบบจะนำกฎชำระมาจับคู่ทันที คุณสามารถปรับเปลี่ยนเฉพาะรอบนี้ได้ตามต้องการ</p>
+                            <div class="search-box" style="margin-top: 1rem; width: 100%;">
+                                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                <input type="text" id="customerRuleSearchInput" placeholder="ค้นหาชื่อลูกค้า..." style="width: 100%;">
+                            </div>
+                        </div>
+                        <div class="customer-rules-grid" id="customerRulesGrid">
+                            <!-- Customer cards with rule dropdowns will be inserted here -->
+                        </div>
+                        <div class="rules-actions">
+                            <button id="btnRecalculate" class="btn btn-primary">
+                                <i class="fa-solid fa-arrows-rotate"></i> คำนวณใหม่
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Cash Flow Dashboard (Hidden by default, shown after calc) -->
+                    <section class="card dashboard-section" id="cashFlowDashboard" style="display: none;">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-chart-pie" style="color: var(--primary);"></i> สรุปคาดการณ์กระแสเงินสด</h2>
+                            <p>สรุปกระแสเงินสดรับตามรอบชำระจริง</p>
+                        </div>
+                        
+                        <!-- KPI Cards -->
+                        <div class="kpi-grid">
+                            <div class="kpi-card kpi-card-red">
+                                <div class="kpi-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                                <div class="kpi-info">
+                                    <h5>เลยกำหนด</h5>
+                                    <h3 id="kpiOverdue">฿ 0</h3>
+                                </div>
+                            </div>
+                            <div class="kpi-card kpi-card-green">
+                                <div class="kpi-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+                                <div class="kpi-info">
+                                    <h5>สัปดาห์ที่ 1</h5>
+                                    <h3 id="kpiWeek1">฿ 0</h3>
+                                </div>
+                            </div>
+                            <div class="kpi-card kpi-card-blue">
+                                <div class="kpi-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                                <div class="kpi-info">
+                                    <h5>สัปดาห์ที่ 2</h5>
+                                    <h3 id="kpiWeek2">฿ 0</h3>
+                                </div>
+                            </div>
+                            <div class="kpi-card kpi-card-purple">
+                                <div class="kpi-icon"><i class="fa-solid fa-calendar-week"></i></div>
+                                <div class="kpi-info">
+                                    <h5>สัปดาห์ที่ 3</h5>
+                                    <h3 id="kpiWeek3">฿ 0</h3>
+                                </div>
+                            </div>
+                            <div class="kpi-card kpi-card-yellow">
+                                <div class="kpi-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                                <div class="kpi-info">
+                                    <h5>สัปดาห์ที่ 4</h5>
+                                    <h3 id="kpiWeek4">฿ 0</h3>
+                                </div>
+                            </div>
+                            <div class="kpi-card kpi-card-orange">
+                                <div class="kpi-icon"><i class="fa-solid fa-calendar-xmark"></i></div>
+                                <div class="kpi-info">
+                                    <h5>มากกว่า 4 สัปดาห์</h5>
+                                    <h3 id="kpiOver4Weeks">฿ 0</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Top 5 Customers -->
+                        <div class="top-customers-container" style="margin-top: 1.5rem;">
+                            <h4 style="margin-bottom: 0.75rem; color: var(--text-main); font-size: 0.95rem;"><i class="fa-solid fa-trophy" style="color: #ffaa00;"></i> Top 5 ลูกค้ายอดชำระสูงสุด (ในรอบนี้)</h4>
+                            <div class="table-responsive">
+                                <table class="data-table-mini">
+                                    <thead>
+                                        <tr>
+                                            <th>อันดับ</th>
+                                            <th>รหัสลูกค้า</th>
+                                            <th>ชื่อลูกค้า</th>
+                                            <th style="text-align: right;">ยอดรวมคาดการณ์ (THB)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="topCustomersTableBody">
+                                        <!-- Rendered via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Step 3: Predicted Table & Export -->
+                    <section class="card results-section">
+                        <div class="card-header flex-header">
+                            <div>
+                                <h2><span class="step-num">3</span> รายการใบแจ้งหนี้และผลการคำนวณวันผลัดบิล</h2>
+                                <p>ตารางแสดงวันครบกำหนดปกติเทียบกับวันครบกำหนดผลัดบิลตามเงื่อนไขของแต่ละลูกค้า</p>
+                            </div>
+                            <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                                <div class="search-box">
+                                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                    <input type="text" id="forecastSearchInput" placeholder="ค้นหา เลข Invoice / ลูกค้า / ยอดเงิน...">
+                                </div>
+                                <div class="btn-group" style="display: flex; gap: 0.5rem;">
+                                    <button id="btnExport" class="btn btn-success" title="ส่งออกเฉพาะตารางบิลดิบสำหรับหุ่นยนต์">
+                                        <i class="fa-solid fa-robot"></i> ส่งออกไฟล์สำหรับ RPA
+                                    </button>
+                                    <button id="btnExportCashFlow" class="btn btn-primary" title="ส่งออกเฉพาะสรุปกระแสเงินสดรายเดือน/ลูกหนี้">
+                                        <i class="fa-solid fa-chart-line"></i> ส่งออกไฟล์กระแสเงินสด
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="data-table" id="resultsTable">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align: center;">เลขที่<br>ใบแจ้งหนี้</th>
+                                        <th style="text-align: center;">ชื่อลูกค้า</th>
+                                        <th style="text-align: center;">วันที่ออกบิล (T)</th>
+                                        <th style="text-align: center;">ยอดเงิน</th>
+                                        <th style="text-align: center;">วันครบกำหนดปกติ</th>
+                                        <th style="text-align: center;">เงื่อนไขที่ใช้</th>
+                                        <th style="text-align: center;">คาดการณ์<br>วันที่<br>ลูกค้าทำจ่าย</th>
+                                        <th style="text-align: center;">สถานะเลื่อน<br>วันหยุด</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="resultsTableBody">
+                                    <!-- Data rows will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                
+            </div>
+
+            <!-- Tab 2: Database Content -->
+            <div id="contentDatabase" class="tab-content-pane" style="display: none;">
+                
+                <!-- Add Customer Form & Import/Export Options -->
+                <div class="db-controls-grid">
+                    
+                    <!-- Form card -->
+                    <section class="card db-form-card">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-user-plus"></i> เพิ่มข้อมูลลูกค้า</h2>
+                            <p>กำหนดรหัสลูกค้า ชื่อลูกค้า และเงื่อนไขการชำระเงิน</p>
+                        </div>
+                        <form id="dbAddForm" class="db-form">
+                            <div class="form-group">
+                                <label for="dbCustId">รหัสลูกค้า</label>
+                                <input type="text" id="dbCustId" required placeholder="กรอกหมายเลขลูกค้า">
+                            </div>
+                            <div class="form-group">
+                                <label for="dbCustName">ชื่อลูกค้า</label>
+                                <input type="text" id="dbCustName" required placeholder="กรอกชื่อบริษัท">
+                            </div>
+                            <div class="form-group">
+                                <label for="dbCustRule">เงื่อนไขการชำระเงินเริ่มต้น</label>
+                                <div class="select-wrapper">
+                                    <select id="dbCustRule" class="rule-select" style="background: rgba(10, 14, 26, 0.8);">
+                                        <!-- Will populate dynamically in JS -->
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-full-width">
+                                <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลลูกค้า
+                            </button>
+                        </form>
+                    </section>
+                    
+                    <!-- Import/Export Tools Card -->
+                    <section class="card db-tools-card">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-file-invoice"></i> นำเข้าและส่งออกผ่าน Excel</h2>
+                            <p>ประมวลผลและจัดการข้อมูลลูกค้าหลายรายการได้พร้อมกัน</p>
+                        </div>
+                        <div class="tools-btn-group">
+                            <button id="btnImportMaster" class="btn btn-secondary btn-full-width">
+                                <i class="fa-solid fa-file-import"></i> นำเข้าข้อมูลจาก Excel
+                            </button>
+                            <input type="file" id="masterFileInput" accept=".xlsx, .xls, .xlsm, .csv" style="display: none;">
+                            
+                            <button id="btnExportMaster" class="btn btn-success btn-full-width">
+                                <i class="fa-solid fa-file-export"></i> ส่งออกข้อมูลเป็น Excel
+                            </button>
+                            
+                            <button id="btnDownloadMasterTemplate" class="btn btn-secondary btn-full-width">
+                                <i class="fa-solid fa-download"></i> ดาวน์โหลดแบบฟอร์มนำเข้า
+                            </button>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Database List Table -->
+                <section class="card db-table-card">
+                    <div class="card-header flex-header">
+                        <div>
+                            <h2><i class="fa-solid fa-address-book"></i> รายการลูกค้า</h2>
+                            <p>รายการจับคู่ข้อมูลลูกค้าและเงื่อนไขการชำระเงิน</p>
+                        </div>
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                            <input type="text" id="dbSearchInput" placeholder="ค้นหา รหัส หรือ ชื่อลูกค้า...">
+                        </div>
+                    </div>
+
+                    <!-- Bulk Actions Toolbar -->
+                    <div id="dbBulkActions" class="bulk-actions-bar" style="display: none; padding: 0.75rem 1.25rem; margin-bottom: 1rem; background: rgba(255, 77, 77, 0.12); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 12px; align-items: center; justify-content: space-between;">
+                        <div class="bulk-info" style="display: flex; align-items: center; gap: 0.75rem;">
+                            <i class="fa-solid fa-check-double" style="color: var(--primary);"></i>
+                            <span style="font-weight: 600; font-size: 0.95rem;">เลือกแล้ว <span id="selectedCustCount" style="color: #ff4d4d; font-weight: 700;">0</span> รายการ</span>
+                        </div>
+                        <div class="bulk-btns" style="display: flex; gap: 0.5rem;">
+                            <button id="btnBulkDeleteCust" class="btn btn-danger btn-sm" style="padding: 0.45rem 1rem; font-size: 0.85rem;">
+                                <i class="fa-solid fa-trash-can"></i> ลบรายการที่เลือก (<span id="bulkDeleteNum">0</span>)
+                            </button>
+                            <button id="btnDeselectAllCust" class="btn btn-secondary btn-sm" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">
+                                <i class="fa-solid fa-xmark"></i> ยกเลิก
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table" id="dbTable">
+                            <thead>
+                                <tr>
+                                    <th style="text-align: center; width: 45px;">
+                                        <input type="checkbox" id="selectAllCustDb" title="เลือกทั้งหมด" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary);">
+                                    </th>
+                                    <th style="text-align: center; width: 150px;">รหัสลูกค้า</th>
+                                    <th style="text-align: center;">ชื่อลูกค้า</th>
+                                    <th style="text-align: center; width: 320px;">เงื่อนไขที่ผูกไว้</th>
+                                    <th style="text-align: center; width: 120px;">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dbTableBody">
+                                <!-- Database rows will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                
+            </div>
+
+            <!-- Tab 3: Custom Rule Builder Content -->
+            <div id="contentCustomRules" class="tab-content-pane" style="display: none;">
+                <div class="db-controls-grid">
+                    
+                    <!-- Form to create/edit custom rules -->
+                    <section class="card db-form-card" style="flex: 1.2;">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-square-plus"></i> สร้างสูตรเงื่อนไขการชำระ</h2>
+                            <p>กำหนดหลักเกณฑ์คำนวณวันครบกำหนด สำหรับข้อตกลงพิเศษรายลูกค้า</p>
+                        </div>
+                        <form id="customRuleForm" class="db-form">
+                            <div class="form-group">
+                                <label for="ruleName">ชื่อสูตรเงื่อนไข</label>
+                                <input type="text" id="ruleName" required placeholder="เช่น ทุกวันพุธสัปดาห์ที่ 2 และ 4">
+                            </div>
+                            <div class="form-group">
+                                <label for="creditTerm">ระยะเวลาเครดิตเทอม</label>
+                                <div class="select-wrapper">
+                                    <select id="creditTerm" style="background: rgba(10, 14, 26, 0.8);">
+                                        <option value="15">15 วัน (T + 15)</option>
+                                        <option value="30" selected>30 วัน (T + 30)</option>
+                                        <option value="45">45 วัน (T + 45)</option>
+                                        <option value="60">60 วัน (T + 60)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="ruleType">เกณฑ์การกำหนดวันชำระเงิน</label>
+                                <div class="select-wrapper">
+                                    <select id="ruleType" style="background: rgba(10, 14, 26, 0.8);">
+                                        <option value="t_only">วันครบกำหนดปกติ (ไม่เลื่อนรอบวันชำระ)</option>
+                                        <option value="specific_days">ระบุวันที่ประจำเดือน (เช่น วันที่ 15, 30)</option>
+                                        <option value="weekdays">ระบุวันในสัปดาห์ / สัปดาห์เฉพาะ (เช่น ทุกวันพุธ, วันศุกร์สัปดาห์ที่ 2 และ 4)</option>
+                                        <option value="last_day">วันสิ้นเดือน</option>
+                                        <option value="first_working">วันทำการแรกของเดือนถัดไป</option>
+                                        <option value="last_working">วันทำการสุดท้ายของเดือนนั้น</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic fields based on selection -->
+                            <div id="dynamicSpecificDays" class="form-group dynamic-group" style="display: none;">
+                                <label for="customDaysVal">วันที่รับชำระประจำเดือน</label>
+                                <input type="text" id="customDaysVal" placeholder="เช่น 1, 16 หรือ 10, 20, 30">
+                                <small class="form-text text-muted">กรอกตัวเลขวันที่ต้องการ คั่นด้วยเครื่องหมายจุลภาค (,)</small>
+                            </div>
+
+                            <div id="dynamicWeekdays" class="form-group dynamic-group" style="display: none;">
+                                <label>เลือกวันในสัปดาห์ที่ต้องการชำระเงิน (เลือกได้มากกว่า 1 วัน)</label>
+                                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem; background: rgba(0,0,0,0.2); padding: 0.75rem 1rem; border-radius: 8px;">
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeekdays" value="1"> จันทร์</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeekdays" value="2"> อังคาร</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeekdays" value="3"> พุธ</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeekdays" value="4"> พฤหัสบดี</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeekdays" value="5"> ศุกร์</label>
+                                </div>
+                                <label style="margin-top: 0.75rem; display: block;">เลือกสัปดาห์ที่ต้องการ (ไม่บังคับ - หากไม่เลือกจะถือว่าทุกสัปดาห์)</label>
+                                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem; background: rgba(0,0,0,0.2); padding: 0.75rem 1rem; border-radius: 8px;">
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeeks" value="1"> สัปดาห์ที่ 1</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeeks" value="2"> สัปดาห์ที่ 2</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeeks" value="3"> สัปดาห์ที่ 3</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeeks" value="4"> สัปดาห์ที่ 4</label>
+                                    <label class="checkbox-container"><input type="checkbox" name="customWeeks" value="5"> สัปดาห์ที่ 5</label>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="holidayShift">เงื่อนไขเมื่อตรงกับวันหยุด</label>
+                                <div class="select-wrapper">
+                                    <select id="holidayShift" style="background: rgba(10, 14, 26, 0.8);">
+                                        <option value="forward">เลื่อนไปวันทำการถัดไป</option>
+                                        <option value="backward">เลื่อนมาวันทำการก่อนหน้า</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-full-width">
+                                <i class="fa-solid fa-floppy-disk"></i> บันทึกและสร้างสูตรเงื่อนไข
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- List of custom rules card -->
+                    <section class="card db-tools-card" style="flex: 1.8;">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-list-check"></i> สูตรการชำระเงินที่กำหนดเอง </h2>
+                            <p>รายการสูตรและเกณฑ์การเลื่อนวันชำระเงินที่ตั้งค่าไว้ในระบบ</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ชื่อสูตรการชำระ</th>
+                                        <th>เงื่อนไขและเกณฑ์การคำนวณ</th>
+                                        <th style="width: 80px; text-align: center;">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customRulesTableBody">
+                                    <!-- Custom rules list will be rendered here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Tab 4: Holidays Master -->
+            <div id="contentHolidays" class="tab-content-pane" style="display: none;">
+                <div class="holiday-layout-grid">
+                    <section class="card upload-section">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-plus-circle"></i> เพิ่มวันหยุดใหม่</h2>
+                            <p>เพิ่มวันหยุดพิเศษประจำบริษัท หรือวันหยุดเพิ่มเติม</p>
+                        </div>
+                        <form id="holidayAddForm" class="db-form">
+                            <div class="form-group">
+                                <label for="holidayDate">วันที่</label>
+                                <input type="date" id="holidayDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="holidayName">ชื่อวันหยุด</label>
+                                <input type="text" id="holidayName" required placeholder="เช่น วันหยุดพิเศษบริษัท">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-full-width">
+                                <i class="fa-solid fa-plus"></i> เพิ่มวันหยุด
+                            </button>
+                        </form>
+                        
+                        <div style="margin-top: 2rem;">
+                            <button id="btnResetHolidays" class="btn btn-danger btn-full-width" style="background: rgba(255, 60, 60, 0.1); color: #ff5555; border: 1px solid rgba(255, 60, 60, 0.3);">
+                                <i class="fa-solid fa-rotate-left"></i> คืนค่าเริ่มต้น 
+                            </button>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem; text-align: center;">*หากกดปุ่มนี้ ข้อมูลวันหยุดที่คุณเพิ่มเองจะถูกลบทิ้งทั้งหมด</p>
+                        </div>
+                    </section>
+
+                    <section class="card db-tools-card">
+                        <div class="card-header">
+                            <h2><i class="fa-solid fa-calendar-day"></i> รายการวันหยุดนักขัตฤกษ์ในระบบ</h2>
+                            <p>วันหยุดทั้งหมดที่จะถูกนำไปใช้ประมวลผลการเลื่อนวันจ่ายบิล</p>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>วันที่ (DD/MM/YYYY)</th>
+                                        <th>ชื่อวันหยุด</th>
+                                        <th style="width: 80px; text-align: center;">ลบ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="holidaysTableBody">
+                                    <!-- Holiday list will be rendered here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+
+            <!-- Tab 5: System Settings Content -->
+            <div id="contentSystem" class="tab-content-pane" style="display: none;">
+                <!-- Section: Upload Logs History -->
+                <section class="card logs-section" style="margin-top: 2rem;">
+                    <div class="card-header flex-header">
+                        <div>
+                            <h2><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการนำเข้าไฟล์ข้อมูล</h2>
+                            <p>แสดงรายการนำเข้าไฟล์ล่าสุดในระบบเพื่อตรวจสอบความครบถ้วนประจำวัน</p>
+                        </div>
+                        <button id="btnClearLogs" class="btn btn-secondary">
+                            <i class="fa-solid fa-trash-can"></i> ล้างประวัติการนำเข้า
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>วันเวลาที่นำเข้า</th>
+                                    <th>ชื่อไฟล์ข้อมูล</th>
+                                    <th>ประเภทไฟล์</th>
+                                    <th style="text-align: right;">จำนวนรายการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="uploadLogsTableBody">
+                                <!-- Log rows will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                
+                <!-- System Backup / Restore Card -->
+                <section class="card db-tools-card" style="margin-top: 2rem;">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-shield-halved"></i> สำรองและกู้คืนข้อมูลระบบ</h2>
+                        <p>จัดเก็บและนำเข้าข้อมูลลูกค้า สูตรการชำระเงิน และปฏิทินวันหยุดทั้งหมด ในรูปแบบไฟล์ JSON</p>
+                    </div>
+                    <div class="tools-btn-group">
+                        <button id="btnSystemBackup" class="btn btn-primary btn-full-width">
+                            <i class="fa-solid fa-download"></i> สำรองข้อมูล
+                        </button>
+                        <button id="btnSystemRestore" class="btn btn-secondary btn-full-width">
+                            <i class="fa-solid fa-upload"></i> กู้คืนข้อมูล
+                        </button>
+                        <input type="file" id="systemRestoreInput" accept=".json" style="display: none;">
+                    </div>
+                </section>
+            </div>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>&copy; 2026 Digital & Technology Invoice Postponement System, Internal Control Division, Finance & Business Support, T.C.C Technology Co., Ltd.</p>
+        </footer>
+    </div>
+
+    <!-- Modal: User Guide & Conditions -->
+    <div id="guideModal" class="modal-overlay" style="display: none;">
+        <div class="modal-container">
+            <header class="modal-header">
+                <h2><i class="fa-solid fa-book-open"></i> คู่มือการใช้งานและเงื่อนไขระบบ</h2>
+                <button id="btnCloseGuide" class="btn-icon-close"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            
+            <div class="modal-content">
+                
+                <!-- Guide Pane 1: Forecast (คำนวณวันจ่ายบิล) -->
+                <div id="guideForecastPane">
+                    <!-- Section 1: Key Features -->
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-star"></i> คุณสมบัติของระบบคำนวณบิล </h3>
+                        <ul class="guide-list">
+                            <li><strong>ระบบตรวจจับไฟล์อัตโนมัติ</strong>: รองรับทั้งไฟล์ <code>.xlsx</code>, <code>.xls</code>, <code>.xlsm</code> และ <code>.csv</code> โดยตรวจจับข้อมูลหัวคอลัมน์จาก SAP เองอัตโนมัติ</li>
+                            <li><strong>Dashboard สรุปกระแสเงินสด</strong>: ประเมินยอดเงินที่จะได้รับตามช่วงเวลา (30, 45, 60 วัน) พร้อมจัดอันดับลูกค้ายอดชำระสูงสุดทันทีที่ประมวลผลเสร็จ</li>
+                            <li><strong>จัดการวันหยุดอัตโนมัติ</strong>: อ้างอิงปฏิทินวันเสาร์-อาทิตย์ และวันหยุดนักขัตฤกษ์ของไทยประจำปี</li>
+                            <li><strong>ประมวลผลบนเครื่องอย่างปลอดภัย</strong>: ข้อมูลทั้งหมดอยู่บนอุปกรณ์ของคุณ ไม่มีการส่งออกภายนอก</li>
+                        </ul>
+                    </section>
+
+                                        <!-- Section: Calculation Formula -->
+                    <section class="modal-section" style="background: rgba(37, 99, 235, 0.05); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.1);">
+                        <h3 style="color: var(--primary); margin-top: 0; margin-bottom: 1rem;"><i class="fa-solid fa-calculator"></i> หลักการคำนวณวันจ่ายบิล </h3>
+                        <p style="margin-bottom: 1rem; color: var(--text-color);">ระบบจะใช้วิธีการคำนวณวันครบกำหนดชำระเงินตามลำดับสมการดังนี้:</p>
+                        
+                        <div style="background: white; border: 1px solid var(--border-color); border-radius: 8px; padding: 1.25rem; font-family: var(--font-heading); text-align: center; font-size: 1.1rem; color: var(--text-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                            <div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; line-height: 2;">
+                                <span style="font-weight: bold; color: var(--primary);">วันครบกำหนดชำระจริง (Postpone Date)</span>
+                                <span>=</span>
+                                <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 1rem; border: 1px solid #cbd5e1;">วันที่ออกบิล (Invoice Date)</span>
+                                <span><i class="fa-solid fa-plus" style="color: var(--text-muted); font-size: 0.8rem;"></i></span>
+                                <span class="badge" style="background: #e0e7ff; color: #4338ca; font-size: 1rem; border: 1px solid #c7d2fe;">Credit Term (ค่าเริ่มต้น 30 วัน)</span>
+                                <span><i class="fa-solid fa-plus" style="color: var(--text-muted); font-size: 0.8rem;"></i></span>
+                                <span class="badge" style="background: #dcfce7; color: #15803d; font-size: 1rem; border: 1px solid #bbf7d0;">พฤติกรรมลูกค้า (Payment Behavior)</span>
+                            </div>
+                            
+                            <div style="margin-top: 1rem; font-size: 0.95rem; color: var(--text-muted); border-top: 1px dashed var(--border-color); padding-top: 1rem; text-align: left;">
+                                <i class="fa-solid fa-circle-info" style="color: #3b82f6;"></i> <strong>หมายเหตุ:</strong> หากวันครบกำหนดชำระตรงกับวันหยุดเสาร์–อาทิตย์ หรือวันหยุดนักขัตฤกษ์ ระบบจะเลื่อนเป็นวันทำการถัดไปให้อัตโนมัติ ยกเว้นบางเงื่อนไขที่กำหนดให้เลื่อนวันเข้า
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Section 2: Steps -->
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-list-ol"></i> ขั้นตอนการคำนวณวันจ่ายบิล </h3>
+                        <div class="steps-flow">
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">1</span>
+                                <h4>ดาวน์โหลดไฟล์ตัวอย่าง</h4>
+                                <p>กดปุ่มสีเทาขวาบนเพื่อรับไฟล์ Excel โครงสร้าง SAP ไปทดลองใช้ก่อน</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">2</span>
+                                <h4>อัปเดตไฟล์ข้อมูล</h4>
+                                <p>นำไฟล์ Excel/CSV ที่ดึงจาก SAP ลากมาวางหรือเลือกไฟล์ลงพื้นที่อัปโหลด</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">3</span>
+                                <h4>ปรับแต่งและดูสรุปผล</h4>
+                                <p>เลือกเปลี่ยนเงื่อนไขลูกค้า (ถ้ามี) คลิก <strong>"คำนวณใหม่"</strong> และตรวจสอบ <strong>Cash Flow Dashboard</strong> ด้านล่าง</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">4</span>
+                                <h4>เลือกรายงานให้ตรงตามวัตถุประสงค์การใช้งาน</h4>
+                                <p><strong>ส่งออก</strong><strong>ไฟล์สำหรับ RPA</strong> นำไฟล์ไปให้ระบบ RPA ประมวลผลและปรับรอบชำระในระบบ SAP ต่อให้อัตโนมัติ หรือ <strong>ส่งออกรายงาน Cash Flow</strong> สรุปภาพรวมกระแสเงินสดรับตามรอบวันทำการจริง สำหรับนำไปใช้วิเคราะห์ทางการเงิน</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                
+                <!-- Guide Pane 2: Database (จัดการฐานข้อมูลลูกค้า) -->
+                <div id="guideDatabasePane" style="display: none;">
+                    <!-- Section 2.5: Database Steps -->
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-database"></i> ขั้นตอนการจัดการข้อมูลลูกค้า </h3>
+                        <div class="steps-flow">
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">1</span>
+                                <h4>ดาวน์โหลดเทมเพลต</h4>
+                                <p>กดปุ่ม <strong>"ดาวน์โหลดเทมเพลต Excel"</strong> ในแท็บข้อมูลลูกค้าเพื่อรับแบบฟอร์มสำหรับกรอกข้อมูล</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">2</span>
+                                <h4>นำเข้าข้อมูลแบบชุด</h4>
+                                <p>กรอกรหัส ชื่อลูกค้า และเงื่อนไขการชำระเงินลงในไฟล์ แล้วกดปุ่ม <strong>"นำเข้าไฟล์ Excel"</strong></p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">3</span>
+                                <h4>เพิ่มลูกค้าทีละรายการ</h4>
+                                <p>กรอกรหัส ชื่อ และเงื่อนไขในฟอร์มเพิ่มข้อมูล แล้วกดปุ่ม <strong>"บันทึกข้อมูลลูกค้า"</strong></p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">4</span>
+                                <h4>แก้ไขข้อมูลและเงื่อนไข</h4>
+                                <p>ในตารางข้อมูลด้านล่าง กดปุ่ม <strong>"ไอคอนดินสอ"</strong> ด้านขวาสุดของตาราง เพื่อปรับเปลี่ยนชื่อลูกค้าหรือสูตรการชำระเงิน</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">5</span>
+                                <h4>ลบข้อมูลลูกค้า</h4>
+                                <p>กดปุ่ม <strong>"ไอคอนถังขยะ"</strong> ด้านขวาสุดของรายการในตาราง เพื่อลบลูกค้ารายนั้นออกจากระบบ</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                
+                <!-- Guide Pane 3: Custom Rules (ตั้งค่าสูตรชำระเงิน) -->
+                <div id="guideCustomRulesPane" style="display: none;">
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-sliders"></i> ขั้นตอนการสร้างสูตรชำระเงิน </h3>
+                        <div class="steps-flow">
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">1</span>
+                                <h4>กรอกชื่อสูตรและเลือกเครดิตเทอม</h4>
+                                <p>ใส่ชื่อสูตรที่เข้าใจง่าย (เช่น ศุกร์ที่ 2 และ 4) และเลือกระยะเวลาเครดิตเทอมเริ่มต้น</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">2</span>
+                                <h4>ระบุเกณฑ์การหาเป้าหมาย</h4>
+                                <p>เลือกหลักเกณฑ์ เช่น วันที่ระบุของเดือน, วันในสัปดาห์ / สัปดาห์เฉพาะเจาะจง หรือวันสิ้นเดือน</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">3</span>
+                                <h4>กำหนดการจัดการวันหยุด</h4>
+                                <p>กำหนดทิศทางการปรับวันชำระเงินเมื่อตรงกับวันหยุด: เลือกเลื่อนไปข้างหน้า (วันทำการถัดไป) หรือเลื่อนถอยหลัง (วันทำการก่อนหน้า)</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">4</span>
+                                <h4>บันทึกและนำไปใช้</h4>
+                                <p>เมื่อกดบันทึก สูตรนี้จะพร้อมใช้งานทันทีในแท็บ ฐานข้อมูลลูกค้า</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                
+                <!-- Guide Pane 4: Holiday Master (ตั้งค่าวันหยุด) -->
+                <div id="guideHolidaysPane" style="display: none;">
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-calendar-day"></i> ขั้นตอนการจัดการปฏิทินวันหยุด </h3>
+                        <div class="steps-flow">
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">1</span>
+                                <h4>เพิ่มวันหยุดใหม่</h4>
+                                <p>ระบุวันที่และชื่อวันหยุดที่ต้องการ แล้วกดปุ่ม "เพิ่มวันหยุด" ระบบจะนำวันหยุดนี้ไปใช้คำนวณวันครบกำหนดทันที</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">2</span>
+                                <h4>ลบวันหยุดที่ไม่ใช้งาน</h4>
+                                <p>หากวันหยุดใดที่ไม่ตรงกับวันหยุดทำการของบริษัท กดปุ่มลบ "ถังขยะ" ด้านขวาของรายการเพื่อนำออกจากระบบ</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">3</span>
+                                <h4>คืนค่าปฏิทินมาตรฐาน</h4>
+                                <p>หากต้องการล้างข้อมูลที่ตั้งค่าเองทั้งหมด ให้กดปุ่ม "คืนค่าเริ่มต้น" เพื่อดึงรายการวันหยุดนักขัตฤกษ์มาตรฐานกลับมาใช้งาน</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Guide Pane 5: System Settings (ตั้งค่าระบบ) -->
+                <div id="guideSystemSettingsPane" style="display: none;">
+                    <section class="modal-section">
+                        <h3><i class="fa-solid fa-gear"></i> การตั้งค่าระบบและการสำรองข้อมูล </h3>
+                        <div class="steps-flow">
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">1</span>
+                                <h4>ประวัติการนำเข้าไฟล์</h4>
+                                <p>ตรวจสอบรายการไฟล์ที่เคยอัปโหลดเพื่อยืนยันว่าการประมวลผลเสร็จสิ้นและป้องกันการอัปโหลดซ้ำซ้อน</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">2</span>
+                                <h4>สำรองข้อมูลระบบ (Backup)</h4>
+                                <p>บันทึกการตั้งค่าทั้งหมด (ฐานข้อมูลลูกค้า, วันหยุด, และกฎที่กำหนดเอง) เป็นไฟล์ <code>.json</code> เพื่อเก็บไว้บนเครื่องของคุณ</p>
+                            </div>
+                            <div class="step-flow-item">
+                                <span class="step-flow-num">3</span>
+                                <h4>กู้คืนข้อมูลระบบ (Restore)</h4>
+                                <p>หากมีการเปลี่ยนเครื่อง หรือล้าง Cache เบราว์เซอร์ สามารถอัปโหลดไฟล์ <code>.json</code> เพื่อเรียกคืนข้อมูลทั้งหมดกลับมาใช้งานได้ทันที 100%</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Section 3: Conditions Explanation -->
+                <section id="guideConditionsSection" class="modal-section">
+                    <h3><i class="fa-solid fa-calendar-check"></i> ตารางเงื่อนไขการผลัดบิลในระบบที่ตั้งค่าไว้เบื้องต้น</h3>
+                    <div class="table-responsive">
+                        <table class="data-table-mini">
+                            <thead>
+                                <tr>
+                                    <th>ประเภทเงื่อนไข</th>
+                                    <th>สูตรและเกณฑ์การเลื่อนวันชำระเงิน</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><strong>ตรงตามวันครบกำหนดปกติ (T + 30 / T + 45 / T + 60)</strong></td><td>ครบกำหนดตามจำนวนวันเครดิตเทอมนับจากวันที่ออกบิล</td></tr>
+                                <tr><td><strong>รอบชำระประจำเดือน (วันที่ 15, 20, 22, 25, 28, 30)</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปยังรอบชำระถัดไปที่ใกล้ที่สุด</td></tr>
+                                <tr><td><strong>รอบชำระทุกกึ่งกลาง/สิ้นเดือน (วันที่ 1, 16 และ 10, 25)</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปยังรอบชำระถัดไปที่ใกล้ที่สุด</td></tr>
+                                <tr><td><strong>รอบชำระทุก 10 วัน (วันที่ 10, 20, 30)</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปยังรอบชำระถัดไปที่ใกล้ที่สุด</td></tr>
+                                <tr><td><strong>ช่วงวันชำระประจำเดือน (วันที่ 10 ถึง 15 และ 20 ถึง 26)</strong></td><td>หากครบกำหนดเครดิตเทอมนอกช่วงนี้ ระบบจะเลื่อนวันชำระไปที่วันแรกของช่วงชำระถัดไป</td></tr>
+                                <tr><td><strong>รอบชำระรายสัปดาห์ (ทุกวันพุธ และวันศุกร์)</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปยังรอบชำระถัดไปที่ใกล้ที่สุด</td></tr>
+                                <tr><td><strong>ทุกวันศุกร์สัปดาห์ที่ 2 และ 4 ของเดือน</strong></td><td>เลื่อนจ่ายในวันศุกร์รอบสัปดาห์ที่ 2 หรือ 4 ถัดไปหลังจากครบวันเครดิตเทอม</td></tr>
+                                <tr><td><strong>รอบชำระประจำสัปดาห์ (พุธ สัปดาห์ที่ 2 และ ศุกร์ สัปดาห์ที่ 3)</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปยังรอบชำระถัดไปที่ใกล้ที่สุด</td></tr>
+                                <tr><td><strong>รอบชำระวันสิ้นเดือน</strong></td><td>กำหนดเป็นวันสุดท้ายของเดือน (หากตรงกับวันหยุด จะเลื่อนมาวันทำการก่อนหน้า เพื่อป้องกันการข้ามรอบบัญชี)</td></tr>
+                                <tr><td><strong>รอบชำระวันทำการแรกของเดือน</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปลงวันทำการแรกของเดือนถัดไปให้อัตโนมัติ (เว้นวันเสาร์-อาทิตย์ และวันหยุดนักขัตฤกษ์)</td></tr>
+                                <tr><td><strong>รอบชำระวันทำการสุดท้ายของเดือน</strong></td><td>เลื่อนวันครบกำหนดเครดิตเทอม ไปลงวันทำการสุดท้ายของเดือนนั้นให้อัตโนมัติ (เว้นวันเสาร์-อาทิตย์ และวันหยุดนักขัตฤกษ์)</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Customer Modal -->
+    <div id="editCustomerModal" class="modal-overlay" style="display: none;">
+        <div class="modal-container" style="max-width: 800px; width: 90%;">
+            <header class="modal-header">
+                <h2><i class="fa-solid fa-pen-to-square"></i> แก้ไขข้อมูลลูกค้า</h2>
+                <button id="btnCloseEditModal" class="btn-icon-close"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            
+            <div class="modal-content" style="padding: 2rem 2.5rem;">
+                <form id="editCustomerForm">
+                    <div class="form-group">
+                        <label for="editCustId">รหัสลูกค้า (Customer ID)</label>
+                        <input type="text" id="editCustId" readonly style="background: rgba(255,255,255,0.05); color: var(--text-muted); cursor: not-allowed; border: 1px solid rgba(255,255,255,0.1);">
+                    </div>
+                    <div class="form-group">
+                        <label for="editCustName">ชื่อลูกค้า (Customer Name)</label>
+                        <input type="text" id="editCustName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="editCustRule">เงื่อนไขการชำระเงิน</label>
+                        <div class="select-wrapper">
+                            <select id="editCustRule" class="rule-select" style="background: rgba(10, 14, 26, 0.8);">
+                                <!-- Will populate dynamically in JS -->
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                        <button type="button" id="btnCancelEdit" class="btn btn-secondary" style="flex: 1;">ยกเลิก</button>
+                        <button type="submit" class="btn btn-success" style="flex: 1;"><i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Customer Import Conflict Resolution Modal -->
+    <div id="conflictCustomerModal" class="modal-overlay" style="display: none;">
+        <div class="modal-container" style="max-width: 950px; width: 92%;">
+            <header class="modal-header">
+                <h2><i class="fa-solid fa-triangle-exclamation" style="color: #ffaa00;"></i> ตรวจพบข้อมูลลูกค้าซ้ำซ้อน / มีการเปลี่ยนแปลง</h2>
+                <button id="btnCloseConflictModal" class="btn-icon-close"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            
+            <div class="modal-content" style="padding: 1.5rem 2rem;">
+                <p style="color: var(--text-muted); margin-bottom: 1.25rem;">
+                    รหัสลูกค้าในไฟล์นำเข้า <strong>ตรงกับข้อมูลเดิมในระบบ</strong> แต่มีชื่อหรือเงื่อนไขการชำระเงินต่างกัน กรุณาเลือกวิธีจัดการสำหรับแต่ละรายการ:
+                </p>
+
+                <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                    <button type="button" id="btnSelectAllReplace" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">
+                        <i class="fa-solid fa-arrows-rotate"></i> อัปเดตใหม่ทั้งหมด
+                    </button>
+                    <button type="button" id="btnSelectAllKeep" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">
+                        <i class="fa-solid fa-shield-halved"></i> ใช้ข้อมูลเดิมทั้งหมด
+                    </button>
+                </div>
+
+                <div class="table-responsive" style="max-height: 380px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
+                    <table class="data-table-mini" style="width: 100%;">
+                        <thead>
+                            <tr>
+                                <th style="width: 120px; text-align: center;">รหัสลูกค้า</th>
+                                <th>ข้อมูลเดิมในระบบ</th>
+                                <th>ข้อมูลใหม่จากไฟล์</th>
+                                <th style="width: 220px; text-align: center;">ตัวเลือกการจัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="conflictTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                    <button type="button" id="btnCancelConflict" class="btn btn-secondary">ยกเลิกการนำเข้า</button>
+                    <button type="button" id="btnApplyConflictResolution" class="btn btn-success">
+                        <i class="fa-solid fa-floppy-disk"></i> ยืนยันและบันทึกข้อมูล
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- SheetJS to read/write Excel file in Browser (using xlsx-js-style for cell formatting) -->
+    <script src="xlsx.bundle.js"></script>
+    <script src="holidays.js?v=1.1"></script>
+    <script src="customer_db.js?v=1.0"></script>
+    <script src="tom-select.bundle.js"></script>
+    <script src="rules.js?v=1.1"></script>
+    <script src="app.js?v=1.19"></script>
+</body>
+</html>
